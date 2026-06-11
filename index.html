@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino LDR Quest - Game Kuis Interaktif</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Google -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Plus+Jakarta+Sans', sans-serif;
+            background: radial-gradient(circle at top right, #0f172a, #020617);
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .heading-font {
+            font-family: 'Space+Grotesk', sans-serif;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glow-teal:hover {
+            box-shadow: 0 0 20px rgba(20, 184, 166, 0.4);
+            border-color: rgba(20, 184, 166, 0.6);
+        }
+        .glow-indigo {
+            box-shadow: 0 0 25px rgba(99, 102, 241, 0.25);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        @keyframes pulse-slow {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 1; }
+        }
+        .animate-pulse-slow {
+            animation: pulse-slow 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-teal-500 selection:text-slate-900">
+
+    <!-- Header / Navbar Statis -->
+    <header class="w-full py-4 px-6 border-b border-slate-800 glass z-50 sticky top-0 transition-all duration-300">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-gradient-to-tr from-teal-500 to-indigo-500 rounded-xl shadow-lg">
+                    <svg class="w-6 h-6 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="heading-font text-lg font-bold bg-gradient-to-r from-teal-400 to-indigo-400 bg-clip-text text-transparent">LDR Quest</h1>
+                    <p class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">Gemini Canvas Edition</p>
+                </div>
+            </div>
+            
+            <!-- User Status HUD (Tersembunyi di awal) -->
+            <div id="hud" class="hidden flex items-center gap-6">
+                <!-- Level & XP -->
+                <div class="flex items-center gap-3 bg-slate-900/80 px-4 py-2 rounded-xl border border-slate-800">
+                    <div class="text-right">
+                        <span id="hud-name" class="block text-xs font-bold text-slate-300">User</span>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="text-[10px] bg-indigo-500/20 text-indigo-400 px-1.5 py-0.5 rounded font-bold uppercase">LV. <span id="hud-level">1</span></span>
+                            <div class="w-20 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="hud-xp-bar" class="bg-indigo-500 h-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-semibold"><span id="hud-xp">0</span> XP</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Total Score & Koin -->
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-xl">
+                        <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+                        <span id="hud-score" class="text-sm font-bold text-amber-300 heading-font">0</span>
+                    </div>
+                    <div class="flex items-center gap-2 bg-teal-500/10 border border-teal-500/20 px-3 py-2 rounded-xl">
+                        <i data-lucide="award" class="w-4 h-4 text-teal-400"></i>
+                        <span id="hud-streak" class="text-sm font-bold text-teal-300 heading-font">0x Streak</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow flex items-center justify-center p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full">
+
+        <!-- LAYER 1: WELCOME SCREEN -->
+        <div id="screen-welcome" class="w-full max-w-2xl glass rounded-3xl p-8 md:p-12 text-center relative overflow-hidden transition-all duration-500">
+            <div class="absolute -top-24 -left-24 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl"></div>
+            <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl"></div>
+            
+            <div class="relative z-10">
+                <div class="inline-block p-4 bg-slate-900/90 rounded-2xl border border-slate-800 mb-6 animate-pulse-slow">
+                    <!-- Custom SVG LDR Circuit Illustration -->
+                    <svg class="w-24 h-24 mx-auto text-teal-400" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="50" cy="50" r="18" stroke-dasharray="4 2" class="animate-spin" style="animation-duration: 20s"/>
+                        <!-- Arduino Chip Shape -->
+                        <rect x="35" y="35" width="30" height="30" rx="3" fill="#1e293b" stroke="#14b8a6" stroke-width="2"/>
+                        <!-- Chip Pins -->
+                        <line x1="30" y1="40" x2="35" y2="40" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="30" y1="45" x2="35" y2="45" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="30" y1="50" x2="35" y2="50" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="30" y1="55" x2="35" y2="55" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="30" y1="60" x2="35" y2="60" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="65" y1="40" x2="70" y2="40" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="65" y1="45" x2="70" y2="45" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="65" y1="50" x2="70" y2="50" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="65" y1="55" x2="70" y2="55" stroke="#14b8a6" stroke-width="2" />
+                        <line x1="65" y1="60" x2="70" y2="60" stroke="#14b8a6" stroke-width="2" />
+                        <!-- Golden Rays (Sun/Light) -->
+                        <path d="M50 10V22M50 78V90M10 50H22M78 50H90M22 22L30 30M70 70L78 78M22 78L30 70M70 22L78 30" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                </div>
+                
+                <h1 class="heading-font text-3xl md:text-5xl font-extrabold tracking-tight mb-4">
+                    Selamat Datang di <br>
+                    <span class="bg-gradient-to-r from-teal-400 via-emerald-400 to-indigo-500 bg-clip-text text-transparent">Arduino LDR Quest</span>
+                </h1>
+                
+                <p class="text-slate-400 max-w-md mx-auto text-sm md:text-base mb-8 leading-relaxed">
+                    Uji dan tingkatkan kemampuanmu dalam merakit serta memprogram sistem mikrokontroler menggunakan sensor cahaya LDR melalui 7 misi petualangan seru!
+                </p>
+
+                <div class="space-y-4">
+                    <button onclick="changeScreen('welcome', 'name')" class="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-teal-500 to-emerald-500 text-slate-950 font-bold text-base rounded-2xl shadow-lg shadow-teal-500/20 hover:shadow-teal-500/40 hover:-translate-y-0.5 transition-all duration-300 heading-font inline-flex items-center justify-center gap-2">
+                        Mulai Petualangan <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                    </button>
+                    <p class="text-xs text-slate-500">Dibuat menggunakan teknologi AI Gemini Canvas</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- LAYER 2: INPUT NAMA -->
+        <div id="screen-name" class="w-full max-w-lg glass rounded-3xl p-8 md:p-10 text-center relative overflow-hidden hidden transition-all duration-500">
+            <div class="absolute -top-16 -right-16 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl"></div>
+            
+            <div class="relative z-10">
+                <button onclick="changeScreen('name', 'welcome')" class="absolute left-0 top-0 p-2 text-slate-400 hover:text-white transition-colors">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                
+                <div class="inline-block p-4 bg-slate-900/90 rounded-2xl border border-slate-800 mb-6">
+                    <i data-lucide="user-plus" class="w-10 h-10 text-indigo-400 mx-auto"></i>
+                </div>
+                
+                <h2 class="heading-font text-2xl md:text-3xl font-bold mb-2">Registrasi Profil</h2>
+                <p class="text-slate-400 text-sm mb-6">Masukkan nama atau panggilanmu untuk merekam pencapaian XP dan koin di leaderboard lokal!</p>
+
+                <form onsubmit="saveUserProfile(event)" class="space-y-5 text-left">
+                    <div>
+                        <label for="username" class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Nama Pemain</label>
+                        <input type="text" id="username" required maxlength="15" placeholder="Contoh: Kadek_Arduino" class="w-full px-5 py-4 bg-slate-900/80 border border-slate-800 rounded-2xl text-slate-100 placeholder-slate-600 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition-all text-center font-semibold text-lg">
+                    </div>
+                    
+                    <button type="submit" class="w-full py-4 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold rounded-2xl shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/40 hover:-translate-y-0.5 transition-all duration-300 heading-font flex items-center justify-center gap-2">
+                        Simpan & Masuk <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- LAYER 3: MISSION MAP (PILIH MISI) -->
+        <div id="screen-missions" class="w-full hidden transition-all duration-500">
+            <div class="text-center mb-8">
+                <span class="px-3 py-1 bg-teal-500/10 text-teal-400 border border-teal-500/20 text-xs font-bold rounded-full uppercase tracking-wider">Mission Board</span>
+                <h2 class="heading-font text-3xl md:text-4xl font-extrabold mt-2">Daftar Misi Eksplorasi</h2>
+                <p class="text-slate-400 text-sm max-w-md mx-auto mt-1">Selesaikan misi secara bertahap untuk membuka materi yang lebih menantang!</p>
+            </div>
+
+            <!-- Grid Misi -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="missions-list">
+                <!-- Diisi otomatis oleh JavaScript -->
+            </div>
+        </div>
+
+        <!-- LAYER 4: QUIZ INTERACTIVE INTERFACE -->
+        <div id="screen-quiz" class="w-full max-w-4xl hidden transition-all duration-500">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Info Kiri: Status Soal & Gambar LDR -->
+                <div class="lg:col-span-7 glass rounded-3xl p-6 md:p-8 flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute -top-12 -left-12 w-24 h-24 bg-teal-500/5 rounded-full blur-xl"></div>
+                    
+                    <!-- Quest Top Bar -->
+                    <div class="flex justify-between items-center mb-4 z-10">
+                        <span id="quiz-mission-title" class="text-xs font-extrabold text-teal-400 bg-teal-500/10 px-3 py-1.5 rounded-xl border border-teal-500/10 truncate max-w-[70%]">MISI 1</span>
+                        <span id="quiz-progress-text" class="text-xs font-bold text-slate-400 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800">Kuis 1 dari 5</span>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mb-6">
+                        <div id="quiz-progress-bar" class="bg-gradient-to-r from-teal-400 to-indigo-500 h-full transition-all duration-500" style="width: 20%"></div>
+                    </div>
+
+                    <!-- Visual Area / Image Render (Dibuat adaptif dan interaktif) -->
+                    <div class="flex-grow flex items-center justify-center bg-slate-950/80 rounded-2xl border border-slate-800 p-4 md:p-6 mb-4 relative overflow-hidden min-h-[250px] sm:min-h-[300px]">
+                        <div id="quiz-image-container" class="w-full h-full max-w-[280px] sm:max-w-[340px] flex items-center justify-center">
+                            <!-- SVG Gambar akan dimasukkan ke sini dinamis -->
+                        </div>
+                    </div>
+
+                    <!-- Question Hint Box -->
+                    <div class="bg-indigo-950/30 border border-indigo-500/10 p-3.5 rounded-xl flex gap-3 items-start">
+                        <div class="p-1.5 bg-indigo-500/20 text-indigo-400 rounded-lg shrink-0">
+                            <i data-lucide="help-circle" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <span class="block text-[11px] uppercase tracking-widest font-extrabold text-indigo-400">Petunjuk Tantangan</span>
+                            <p id="quiz-question-hint" class="text-xs text-slate-300 mt-0.5 leading-relaxed">Perhatikan diagram kelistrikan di atas dengan teliti.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Kanan: Pertanyaan & Pilihan Jawaban -->
+                <div class="lg:col-span-5 flex flex-col gap-6">
+                    <!-- Pertanyaan -->
+                    <div class="glass rounded-3xl p-6 md:p-8 flex flex-col justify-center">
+                        <span class="text-[10px] uppercase font-bold tracking-widest text-slate-500">Pertanyaan Teoretis & Praktis</span>
+                        <h3 id="quiz-question-text" class="heading-font text-lg md:text-xl font-bold mt-2 text-slate-100 leading-snug">Apa nama komponen Arduino yang ditunjukkan oleh pin merah pada LDR?</h3>
+                    </div>
+
+                    <!-- Pilihan Jawaban -->
+                    <div class="space-y-3" id="quiz-options-container">
+                        <!-- Diisi otomatis oleh JavaScript -->
+                    </div>
+
+                    <!-- Tombol Lanjut / Action (Awalnya disembunyikan sampai menjawab) -->
+                    <div id="quiz-action-container" class="hidden animate-fade-in">
+                        <button onclick="nextQuiz()" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold rounded-2xl shadow-lg shadow-emerald-500/10 hover:shadow-emerald-500/30 hover:-translate-y-0.5 transition-all duration-300 heading-font flex items-center justify-center gap-2">
+                            Lanjutkan Pertualangan <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- LAYER 5: FINISH MISSION SCREEN -->
+        <div id="screen-victory" class="w-full max-w-xl glass rounded-3xl p-8 md:p-10 text-center relative overflow-hidden hidden transition-all duration-500">
+            <div class="absolute -top-16 -left-16 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl"></div>
+            
+            <div class="relative z-10">
+                <div class="inline-block p-4 bg-amber-500/15 border border-amber-500/20 rounded-2xl mb-6">
+                    <i data-lucide="trophy" class="w-12 h-12 text-amber-400 mx-auto animate-bounce"></i>
+                </div>
+                
+                <h2 class="heading-font text-2xl md:text-3xl font-extrabold text-amber-300">Misi Selesai!</h2>
+                <p id="victory-mission-name" class="text-slate-400 text-sm mt-1">Misi 1: Dasar Pembacaan LDR</p>
+
+                <!-- Status Hasil Misi -->
+                <div class="grid grid-cols-2 gap-4 my-8">
+                    <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl">
+                        <span class="block text-[10px] uppercase font-bold text-slate-500 tracking-wider">Benar</span>
+                        <span id="victory-correct-count" class="text-2xl font-bold text-emerald-400 heading-font">5 / 5</span>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl">
+                        <span class="block text-[10px] uppercase font-bold text-slate-500 tracking-wider">Bonus XP Didapat</span>
+                        <span id="victory-xp-earned" class="text-2xl font-bold text-indigo-400 heading-font">+150 XP</span>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <button onclick="backToMissions()" class="w-full py-4 bg-gradient-to-r from-teal-500 to-emerald-500 text-slate-950 font-bold rounded-2xl hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 heading-font flex items-center justify-center gap-2">
+                        Kembali Ke Peta Misi <i data-lucide="map" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full py-4 px-6 border-t border-slate-900 glass text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+            <p>&copy; 2026 Arduino LDR Quest. Interactive Educational App.</p>
+            <div class="flex gap-4">
+                <a href="#" class="hover:text-teal-400 transition-colors">Panduan Guru</a>
+                <span>&middot;</span>
+                <a href="#" class="hover:text-teal-400 transition-colors">Gemini Canvas</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL POPUP JAWABAN (Benar/Salah) -->
+    <div id="modal-feedback" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300">
+        <div id="feedback-card" class="w-full max-w-sm glass rounded-2xl p-6 text-center transform scale-95 transition-transform duration-300 border">
+            <!-- Icon -->
+            <div id="feedback-icon-container" class="w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-4">
+                <!-- Icon Lucide dinamis -->
+            </div>
+            <!-- Title -->
+            <h4 id="feedback-title" class="heading-font text-xl font-bold mb-2">Jawaban Benar!</h4>
+            <!-- Message -->
+            <p id="feedback-desc" class="text-slate-400 text-xs mb-6">Penjelasan singkat mengapa jawaban ini benar.</p>
+            <!-- Button -->
+            <button onclick="closeFeedback()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition-colors text-xs uppercase tracking-wider">
+                Oke, Mengerti
+            </button>
+        </div>
+    </div>
+
+    <!-- Web Audio & Core Game Engine JavaScript -->
+    <script>
+        // --- DATA GAME & MATERI ARDUINO + LDR (7 MISI X 5 KUIS = 35 KUIS TOTAL) ---
+        const gameMissions = [
+            {
+                id: 1,
+                title: "Pengenalan Komponen & LDR",
+                desc: "Pelajari anatomi sensor LDR, hubungannya dengan hambatan listrik, dan kegunaannya pada Arduino.",
+                icon: "cpu",
+                difficulty: "Pemula",
+                xpReward: 100,
+                quizzes: [
+                    {
+                        question: "Apakah nama komponen elektronik yang peka terhadap intensitas cahaya yang memiliki bentuk fisik silinder datar berulir hitam merah ini?",
+                        hint: "Komponen ini bekerja mengubah resistansi/hambatan berdasarkan kuat cahaya.",
+                        options: ["LDR (Light Dependent Resistor)", "Potensiometer", "Fototransistor", "Termistor NTC"],
+                        correct: 0,
+                        explanation: "LDR (Light Dependent Resistor) adalah sensor cahaya bertipe resistor variabel yang nilainya berubah sesuai intensitas cahaya matahari/sumber buatan.",
+                        image: "ldr_anatomy"
+                    },
+                    {
+                        question: "Bagaimana nilai resistansi/hambatan kaki LDR saat kondisi lingkungan sekitarnya gelap?",
+                        hint: "Saat gelap, pergerakan elektron bebas di semikonduktor LDR sangat minim.",
+                        options: ["Meningkat sangat besar (Mencapai Mega Ohm)", "Menurun mendekati 0 Ohm", "Tetap konstan tidak berubah", "Tiba-tiba menjadi tidak terbatas atau putus"],
+                        correct: 0,
+                        explanation: "Ketika gelap, hambatan LDR meningkat tinggi (MegaOhm) menghalangi arus mengalir. Sebaliknya di tempat terang, hambatannya menurun kecil.",
+                        image: "resistance_dark"
+                    },
+                    {
+                        question: "Manakah simbol skematik rangkaian elektronika yang menunjukkan komponen LDR?",
+                        hint: "LDR adalah resistor variabel yang dipengaruhi oleh foton cahaya masuk.",
+                        options: ["Resistor dengan lingkaran & dua anak panah masuk", "Resistor dengan garis diagonal berujung siku", "Dioda dengan anak panah menjauh keluar", "Kondensator berpola garis melengkung"],
+                        correct: 0,
+                        explanation: "Simbol LDR berupa gambar resistor persegi/zigzag di dalam lingkaran dengan dua panah menunjuk ke arahnya (menandakan cahaya yang diterima).",
+                        image: "ldr_symbol"
+                    },
+                    {
+                        question: "Bahan semikonduktor apa yang umumnya digunakan untuk membuat permukaan fotosensitif LDR?",
+                        hint: "Bahan ini sangat peka terhadap spektrum cahaya tampak.",
+                        options: ["Cadmium Sulfide (CdS)", "Silikon Monokristal", "Germanium Oksida", "Tembaga Karbonat"],
+                        correct: 0,
+                        explanation: "Cadmium Sulfide (CdS) adalah senyawa kimia semikonduktor paling umum yang digunakan untuk permukaan aktif sensor LDR murah.",
+                        image: "cds_material"
+                    },
+                    {
+                        question: "Berapakah jumlah kaki elektroda fungsional yang dimiliki oleh sebuah komponen dasar LDR?",
+                        hint: "LDR merupakan bentuk lain dari resistor murni non-polar.",
+                        options: ["2 kaki (Non-polar)", "3 kaki (VCC, GND, OUT)", "4 kaki (Analog, Digital, VCC, GND)", "1 kaki tunggal"],
+                        correct: 0,
+                        explanation: "LDR standar memiliki 2 kaki logam non-polar, artinya pemasangannya di sirkuit boleh terbalik atau bolak-balik tanpa merusak rangkaian.",
+                        image: "ldr_pins"
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "Skema Pembagi Tegangan (Voltage Divider)",
+                desc: "Mengapa LDR butuh resistor statis tambahan di breadboard? Pahami kalkulasi tegangan analog.",
+                icon: "git-branch",
+                difficulty: "Menengah",
+                xpReward: 150,
+                quizzes: [
+                    {
+                        question: "Mengapa kita tidak boleh menghubungkan langsung LDR ke Arduino PIN Analog tanpa Resistor tambahan?",
+                        hint: "Arus akan sulit terbaca perubahannya jika tidak diubah menjadi variasi tegangan.",
+                        options: ["Karena Arduino membutuhkan pembagi tegangan (Voltage Divider) agar perubahan resistansi terbaca sebagai tegangan analog", "Karena LDR akan langsung terbakar terkena arus 5V", "Karena nilai output LDR akan selalu bernilai biner 0 dan 1", "Sinyal analog tidak membutuhkan resistor sama sekali"],
+                        correct: 0,
+                        explanation: "LDR mengubah resistansi, sedangkan ADC Arduino membaca tegangan (0-5V). Resistor tambahan berfungsi membentuk sirkuit pembagi tegangan (voltage divider).",
+                        image: "voltage_divider"
+                    },
+                    {
+                        question: "Berapa nilai resistor tetap yang paling ideal dan umum direkomendasikan dipasangkan dengan LDR untuk sirkuit Arduino?",
+                        hint: "Nilai ini memberikan pembagian jangkauan voltase paling seimbang (0-5V).",
+                        options: ["10 Kilo Ohm (10kΩ)", "220 Ohm (220Ω)", "1 Mega Ohm (1MΩ)", "10 Ohm (10Ω)"],
+                        correct: 0,
+                        explanation: "Resistor 10k Ohm (Cokelat-Hitam-Oranye) merupakan paduan paling linier dan stabil untuk mendampingi karakteristik hambatan LDR.",
+                        image: "resistor_10k"
+                    },
+                    {
+                        question: "Jika LDR dihubungkan ke VCC 5V dan resistor 10k ke GND, lalu kabel input analog A0 diletakkan di tengah keduanya. Skema sirkuit apa ini?",
+                        hint: "Posisi sensor LDR berada di bagian atas atau 'Pull-Up'.",
+                        options: ["LDR Pull-Up Divider (Nilai analog naik saat terang)", "LDR Pull-Down Divider (Nilai analog turun saat terang)", "Sirkuit Short-Circuit Protektor", "Rangkaian Penguat Arus Transistor"],
+                        correct: 0,
+                        explanation: "Ketika LDR di sisi VCC (Pull-Up), maka saat terang resistansi LDR kecil, membuat tegangan di titik tengah mendekati 5V (Nilai analog membesar).",
+                        image: "pull_up"
+                    },
+                    {
+                        question: "Di mana posisi resistor tetap 10kΩ diletakkan dalam rangkaian jika kita ingin nilai pembacaan analog mengecil ketika cahaya semakin terang?",
+                        hint: "Ini adalah kebalikan dari sirkuit Pull-Up LDR.",
+                        options: ["Resistor diletakkan di sisi VCC 5V, LDR di sisi GND (Pull-Down)", "Resistor diletakkan seri sejajar dengan pin Analog", "Resistor diletakkan paralel langsung memotong kaki LDR", "Resistor diletakkan terpisah di luar sirkuit utama"],
+                        correct: 0,
+                        explanation: "Dengan meletakkan LDR di sisi Ground, saat terang hambatan LDR mengecil sehingga menarik titik tengah mendekati Ground/0V (Nilai analog mengecil).",
+                        image: "pull_down"
+                    },
+                    {
+                        question: "Berapa perkiraan output tegangan pada pin analog jika LDR dan resistor pendamping memiliki nilai hambatan yang sama persis (misal 10k)?",
+                        hint: "Gunakan rumus pembagi tegangan sederhana dengan input sumber sebesar 5 Volt.",
+                        options: ["2.5 Volt", "5.0 Volt", "1.2 Volt", "0.5 Volt"],
+                        correct: 0,
+                        explanation: "Rumus: Vout = Vin * (R2 / (R1 + R2)). Jika R1 = R2, maka Vout = 5 * (10 / 20) = 2.5 Volt.",
+                        image: "math_divider"
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "Perakitan Fisik Breadboard & Pinout",
+                desc: "Hubungkan kabel jumper dari Arduino Uno, LDR, resistor, dan LED indikator ke papan roti.",
+                icon: "layers",
+                difficulty: "Menengah",
+                xpReward: 180,
+                quizzes: [
+                    {
+                        question: "Ke pin manakah ujung kabel data sinyal dari rangkaian pembagi tegangan LDR dihubungkan pada board Arduino Uno?",
+                        hint: "Sinyal perubahan cahaya berupa variasi kontinu yang butuh ADC.",
+                        options: ["Pin Analog (A0 - A5)", "Pin Digital PWM (3, 5, 6, 9)", "Pin Power 5V / 3.3V", "Pin Komunikasi TX/RX"],
+                        correct: 0,
+                        explanation: "Sinyal analog LDR harus disambungkan ke baris Pin Analog (A0-A5) agar dikonversi oleh ADC internal mikrokontroler menjadi angka 0-1023.",
+                        image: "arduino_analog_pins"
+                    },
+                    {
+                        question: "Pada baris mana di breadboard arus positif dari pin 5V Arduino Uno harus didistribusikan untuk menyuplai LDR?",
+                        hint: "Jalur distribusi daya vertikal yang biasanya ditandai dengan garis merah tebal.",
+                        options: ["Rel Bus Positif (+) warna merah", "Rel Bus Negatif (-) warna biru", "Baris komponen horizontal tengah", "Langsung ke kaki resistor saja"],
+                        correct: 0,
+                        explanation: "Sangat disarankan menyambung 5V ke Rel Bus Positif (+) merah di tepi breadboard agar sirkuit rapi dan mudah dicabang ke komponen lain.",
+                        image: "breadboard_power"
+                    },
+                    {
+                        question: "Mengapa LED eksternal yang dipasang sebagai indikator cahaya harus menggunakan resistor tambahan sebesar 220 Ohm?",
+                        hint: "Tegangan pin digital Arduino (5V) melebihi batas toleransi LED biasa.",
+                        options: ["Membatasi arus listrik agar LED tidak putus/terbakar", "Meningkatkan kecerahan cahaya LED", "Mengubah warna pendaran LED menjadi jingga", "Menjaga kestabilan nilai sensor LDR"],
+                        correct: 0,
+                        explanation: "LED biasa beroperasi pada tegangan ~2V. Resistor 220 Ohm dipasang seri untuk membatasi arus (Current Limiting) agar tidak merusak LED.",
+                        image: "led_resistor"
+                    },
+                    {
+                        question: "Kaki LED manakah yang harus dihubungkan ke Pin Digital Arduino (sebagai output sinyal aktif)?",
+                        hint: "Kaki ini berukuran lebih panjang dengan pelat dalam yang lebih kecil.",
+                        options: ["Anoda (Kaki Positif/Panjang)", "Katoda (Kaki Negatif/Pendek)", "Kaki Ground", "Kedua kaki bebas terserah"],
+                        correct: 0,
+                        explanation: "Kaki Anoda (panjang/positif) dihubungkan ke sumber sinyal kontrol (Pin Arduino), sedangkan Katoda (pendek) mengarah ke Ground (GND).",
+                        image: "led_anatomy_quiz"
+                    },
+                    {
+                        question: "Apa akibatnya jika kita lupa menghubungkan Ground (GND) dari Arduino ke sirkuit LDR di breadboard?",
+                        hint: "Arus membutuhkan jalur kembali ke titik referensi nol agar sirkuit lengkap.",
+                        options: ["Rangkaian tidak akan bekerja sama sekali (Mati total)", "Sensor LDR bekerja melambat", "Data sensor menjadi sangat akurat", "Arduino akan meledak seketika"],
+                        correct: 0,
+                        explanation: "Tanpa hubungan Ground (GND) bersama, sirkuit loop tertutup tidak terbentuk, mengakibatkan tidak adanya aliran listrik ke pin analog.",
+                        image: "gnd_disconnect"
+                    }
+                ]
+            },
+            {
+                id: 4,
+                title: "Pemrograman Dasar analogRead()",
+                desc: "Memahami struktur baris kode pembacaan analog dan konversi resolusi ADC 10-bit Arduino.",
+                icon: "code",
+                difficulty: "Ahli",
+                xpReward: 200,
+                quizzes: [
+                    {
+                        question: "Sintaks kode manakah yang tepat digunakan untuk membaca nilai sensor dari pin analog A0 pada Arduino IDE?",
+                        hint: "Fungsi ini bersifat case-sensitive dengan huruf 'R' kapital.",
+                        options: ["analogRead(A0);", "AnalogRead(a0);", "digitalRead(A0);", "readAnalogPin(0);"],
+                        correct: 0,
+                        explanation: "Sintaks standar Arduino untuk membaca input analog adalah `analogRead(pin)` dengan penulisan huruf R besar (CamelCase).",
+                        image: "analogread_syntax"
+                    },
+                    {
+                        question: "Berapakah rentang angka digital (resolusi ADC) hasil pembacaan fungsi analogRead() pada Arduino Uno?",
+                        hint: "Arduino Uno memiliki konverter analog-ke-digital (ADC) beresolusi 10-bit.",
+                        options: ["0 sampai 1023", "0 sampai 255", "0 sampai 100", "0 sampai 65535"],
+                        correct: 0,
+                        explanation: "Resolusi 10-bit menghasilkan jangkauan nilai 2 pangkat 10, yaitu 1024 tingkat nilai unik dari rentang 0 hingga 1023.",
+                        image: "adc_resolution"
+                    },
+                    {
+                        question: "Tipe data apa yang paling pas digunakan untuk mendeklarasikan variabel penampung data analogRead()?",
+                        hint: "Nilai penampung berkisar antara bilangan bulat 0-1023.",
+                        options: ["int (Integer)", "float", "boolean", "char"],
+                        correct: 0,
+                        explanation: "Karena nilai ADC berupa bilangan bulat positif tanpa pecahan dalam rentang 0-1023, maka tipe data `int` (integer) adalah pilihan terbaik.",
+                        image: "data_types"
+                    },
+                    {
+                        question: "Di dalam struktur program Arduino mana perintah analogRead() biasanya diletakkan agar sensor terus dibaca secara real-time?",
+                        hint: "Fungsi utama yang dipanggil berulang kali tanpa henti.",
+                        options: ["void loop()", "void setup()", "void init()", "Di baris deklarasi paling atas"],
+                        correct: 0,
+                        explanation: "Fungsi `void loop()` mengeksekusi instruksi di dalamnya secara berulang terus menerus, cocok untuk pemantauan data sensor berkala.",
+                        image: "void_loop"
+                    },
+                    {
+                        question: "Apa kegunaan fungsi delay(100) setelah baris analogRead() di dalam program loop?",
+                        hint: "Mengatur ritme jeda waktu agar eksekusi mikrokontroler tidak terlalu ketat.",
+                        options: ["Memberi jeda waktu baca 100 milidetik sebelum membaca ulang", "Meningkatkan voltase input Arduino sebesar 10%", "Membuat sensor LDR lebih sensitif terhadap cahaya", "Mengubah pembacaan menjadi digital secara otomatis"],
+                        correct: 0,
+                        explanation: "`delay(100)` memberi jeda waktu 100 milidetik (0.1 detik) pada sirkuit sebelum memproses loop berikutnya agar hemat memori dan tidak lag.",
+                        image: "delay_function"
+                    }
+                ]
+            },
+            {
+                id: 5,
+                title: "Logika Kondisional & Ambang Batas",
+                desc: "Buat algoritma 'Saklar Otomatis'. Nyalakan lampu ketika ruangan dideteksi gelap menggunakan IF-ELSE.",
+                icon: "shuffle",
+                difficulty: "Ahli",
+                xpReward: 220,
+                quizzes: [
+                    {
+                        question: "Pernyataan kondisi logika manakah yang digunakan untuk mendeteksi apakah kondisi sensor di bawah batas gelap (misal: 300)?",
+                        hint: "Gunakan operator perbandingan kurang-dari.",
+                        options: ["if (nilaiSensor < 300)", "if (nilaiSensor > 300)", "if (nilaiSensor == 300)", "while (nilaiSensor <= 300)"],
+                        correct: 0,
+                        explanation: "Sintaks `if (nilaiSensor < 300)` memeriksa apakah nilai hambatan/voltase pembacaan lebih rendah dari angka ambang batas gelap.",
+                        image: "if_statement"
+                    },
+                    {
+                        question: "Apakah peran utama dari nilai 'Threshold' (Ambang Batas) dalam sistem saklar otomatis berbasis LDR?",
+                        hint: "Nilai penentu pembatas antara dua kondisi yang berbeda.",
+                        options: ["Menjadi angka batas penentu peralihan kondisi terang dan gelap", "Menyimpan nilai cadangan saat listrik padam", "Mengatur ketahanan fisik LDR agar awet", "Membatasi daya listrik yang dikirim ke LED"],
+                        correct: 0,
+                        explanation: "Threshold adalah nilai parameter acuan numerik untuk mendefinisikan batas status, misalnya < 400 dianggap gelap, > 400 dianggap terang.",
+                        image: "threshold_concept"
+                    },
+                    {
+                        question: "Sintaks apa yang digunakan untuk memadamkan lampu LED di Pin 13 saat kondisi lingkungan sudah benderang?",
+                        hint: "Mematikan LED berarti memutus tegangan listrik pin ke tingkat terendah.",
+                        options: ["digitalWrite(13, LOW);", "digitalWrite(13, HIGH);", "analogWrite(13, 0);", "digitalWrite(13, OFF);"],
+                        correct: 0,
+                        explanation: "`digitalWrite(pin, LOW)` mengalirkan tegangan 0 Volt ke pin digital, sehingga LED mati karena tidak mendapat beda potensial.",
+                        image: "digitalwrite_low"
+                    },
+                    {
+                        question: "Jika nilai analog LDR membaca angka 850, dalam kondisi lingkungan seperti apakah sirkuit sensor saat itu?",
+                        hint: "Skema yang dipakai adalah LDR Pull-Up (A0 terhubung di tengah LDR dan Resistor Ground).",
+                        options: ["Kondisi lingkungan sangat terang benderang", "Kondisi lingkungan gelap gulita", "Kondisi senja/remang-remang saja", "Sensor dalam kondisi mati/kabel terputus"],
+                        correct: 0,
+                        explanation: "Pada sirkuit standar Pull-Up LDR, nilai analog yang tinggi mendekati 1023 menandakan intensitas cahaya yang mengenai permukaan sensor melimpah.",
+                        image: "high_analog_read"
+                    },
+                    {
+                        question: "Di manakah posisi meletakkan logika perintah untuk mengaktifkan lampu cadangan apabila kondisi utama IF (Gelap) tidak terpenuhi?",
+                        hint: "Struktur percabangan alternatif pendamping blok IF.",
+                        options: ["Di dalam blok kondisi ELSE", "Di dalam blok fungsi setup()", "Di atas baris deklarasi pin", "Di dalam pustaka library eksternal"],
+                        correct: 0,
+                        explanation: "Blok `else` dieksekusi secara otomatis ketika kondisi pada argumen `if` bernilai salah (false), sangat cocok untuk memadamkan lampu.",
+                        image: "if_else_block"
+                    }
+                ]
+            },
+            {
+                id: 6,
+                title: "Pemantauan Serial Monitor & Debugging",
+                desc: "Kirim data sensor cahaya dari Arduino ke komputer secara realtime agar bisa dipantau langsung di layar.",
+                icon: "terminal",
+                difficulty: "Pemula",
+                xpReward: 120,
+                quizzes: [
+                    {
+                        question: "Perintah apa yang harus dituliskan dalam void setup() agar kita bisa menggunakan Serial Monitor?",
+                        hint: "Inisialisasi laju transmisi data (baud rate) yang umum sebesar 9600 bps.",
+                        options: ["Serial.begin(9600);", "Serial.start(9600);", "Serial.open();", "Serial.init(115200);"],
+                        correct: 0,
+                        explanation: "`Serial.begin(9600)` berfungsi membuka jalur port komunikasi serial dan menentukan kecepatan komunikasi (baud rate) pada 9600 bit per detik.",
+                        image: "serial_begin"
+                    },
+                    {
+                        question: "Fungsi apa yang digunakan untuk mencetak nilai variabel LDR ke baris baru pada layar Serial Monitor?",
+                        hint: "Cetak teks lalu geser kursor otomatis ke bawah (Line New).",
+                        options: ["Serial.println(variabel);", "Serial.print(variabel);", "Serial.write(variabel);", "Console.log(variabel);"],
+                        correct: 0,
+                        explanation: "`Serial.println()` akan mencetak nilai parameter di dalamnya ke layar lalu membuat baris baru di bawahnya secara otomatis.",
+                        image: "serial_println"
+                    },
+                    {
+                        question: "Di mana tombol atau ikon akses untuk membuka menu Serial Monitor pada aplikasi resmi Arduino IDE?",
+                        hint: "Berbentuk gambar kaca pembesar kecil.",
+                        options: ["Ikon lensa pembesar di sudut kanan atas window", "Ikon tanda panah ke kanan di sudut kiri atas", "Menu File > Preferences", "Ikon centang/check di sudut kiri atas"],
+                        correct: 0,
+                        explanation: "Menu Serial Monitor diakses melalui ikon kaca pembesar (Search) yang terletak di kanan atas workspace editor Arduino IDE.",
+                        image: "ide_serial_button"
+                    },
+                    {
+                        question: "Apa arti angka '9600' yang dilewatkan dalam argumen inisialisasi Serial.begin(9600)?",
+                        hint: "Satuan kecepatan pengiriman data digital secara serial.",
+                        options: ["Baud Rate (Laju bit data yang ditransfer per detik)", "Jumlah baris maksimal layar monitor serial", "Tegangan maksimum transmisi data mikro", "Batas waktu delay dalam satuan mikrodetik"],
+                        correct: 0,
+                        explanation: "9600 adalah Baud Rate standar, yaitu laju transmisi data yang menyatakan ada 9600 bit data yang dikirimkan per detik antara board dan PC.",
+                        image: "baud_rate"
+                    },
+                    {
+                        question: "Mengapa teks yang muncul di Serial Monitor menjadi simbol aneh atau karakter kotak tak terbaca?",
+                        hint: "Terjadi ketidaksamaan frekuensi komunikasi antara pengirim dan penerima data.",
+                        options: ["Pengaturan Baud Rate di Serial Monitor tidak sinkron dengan Serial.begin() di kode", "Kabel USB rusak dan mengalami interferensi elektromagnetik", "Sensor LDR terbalik kutub positif negatifnya", "Arduino Uno tidak mendapatkan arus daya yang stabil"],
+                        correct: 0,
+                        explanation: "Karakter aneh terjadi akibat ketidakcocokan baud rate (misal kode diset 9600, tapi jendela serial monitor diset 115200 atau sebaliknya).",
+                        image: "corrupt_serial"
+                    }
+                ]
+            },
+            {
+                id: 7,
+                title: "Pemetaan Nilai analogWrite() & PWM",
+                desc: "Latih kemampuan lanjutan untuk meredupkan dan mencerahkan lampu LED secara mulus sesuai kadar cahaya luar menggunakan PWM.",
+                icon: "sliders",
+                difficulty: "Ahli",
+                xpReward: 250,
+                quizzes: [
+                    {
+                        question: "Fungsi bawaan Arduino apa yang paling praktis digunakan untuk mengonversi rentang pembacaan LDR (0-1023) ke rentang output PWM (0-255)?",
+                        hint: "Fungsi matematika untuk memetakan satu rentang nilai ke rentang nilai lainnya.",
+                        options: ["map(nilai, 0, 1023, 0, 255);", "constrain(nilai, 0, 255);", "analogWrite(nilai, 255);", "scale(nilai, 1023, 255);"],
+                        correct: 0,
+                        explanation: "Fungsi `map(value, fromLow, fromHigh, toLow, toHigh)` sangat efektif untuk melakukan kalibrasi linier konversi nilai jangkauan data.",
+                        image: "map_function"
+                    },
+                    {
+                        question: "Berapa jangkauan resolusi nilai (duty cycle) yang dapat dituliskan melalui fungsi analogWrite()?",
+                        hint: "Arduino Uno memanfaatkan timer kontroler 8-bit untuk membangkitkan gelombang PWM.",
+                        options: ["0 hingga 255", "0 hingga 1023", "0 hingga 100", "0 hingga 5"],
+                        correct: 0,
+                        explanation: "Fungsi `analogWrite()` menggunakan modulasi lebar pulsa (PWM) 8-bit, sehingga hanya mampu menampung nilai dari 0 (selalu padam) hingga 255 (menyala penuh).",
+                        image: "pwm_duty_cycle"
+                    },
+                    {
+                        question: "Manakah di antara pin digital Arduino Uno berikut yang mendukung fungsi modulasi analogWrite() / PWM?",
+                        hint: "Cari pin yang memiliki tanda gelombang cacing (tilde '~') di samping angka pin.",
+                        options: ["Pin 3, 5, 6, 9, 10, 11", "Pin 0, 1, 2, 4, 7, 8", "Hanya Pin 13 saja", "Semua Pin Digital bebas dipakai"],
+                        correct: 0,
+                        explanation: "Pada Arduino Uno, hanya pin digital bertanda gelombang (tilde ~) yakni 3, 5, 6, 9, 10, dan 11 yang mendukung fungsi PWM hardware.",
+                        image: "pwm_pins"
+                    },
+                    {
+                        question: "Apa singkatan dari teknologi PWM yang digunakan Arduino untuk memanipulasi tegangan analog melalui pin digital?",
+                        hint: "Metode manipulasi lebar durasi pulsa listrik aktif.",
+                        options: ["Pulse Width Modulation", "Power Wave Management", "Phase Width Maintenance", "Passive Wire Monitoring"],
+                        correct: 0,
+                        explanation: "PWM singkatan dari Pulse Width Modulation (Modulasi Lebar Pulsa). Teknik ini merekayasa waktu aktif (High) dan mati (Low) gelombang kotak.",
+                        image: "pwm_definition"
+                    },
+                    {
+                        question: "Jika nilai PWM hasil kalkulasi map() bernilai 127, berapa perkiraan voltase efektif rata-rata yang dikeluarkan Arduino pada pin LED?",
+                        hint: "Nilai ini tepat berada di titik tengah dari output maksimum 5 Volt.",
+                        options: ["Sekitar 2.5 Volt", "Tepat 5.0 Volt", "Mendekati 1.2 Volt", "Nol Volt (Sirkuit mati)"],
+                        correct: 0,
+                        explanation: "Tegangan rata-rata dihitung proporsional: (127 / 255) * 5V ≈ 2.5 Volt. Lampu LED akan menyala dengan intensitas redup sedang (setengah daya).",
+                        image: "pwm_voltage"
+                    }
+                ]
+            }
+        ];
+
+        // --- STATE GAME (VARIABEL STATUS DALAM MEMORI) ---
+        let userProfile = {
+            name: "Arduino Cadet",
+            level: 1,
+            xp: 0,
+            score: 0,
+            streak: 0,
+            unlockedMissions: [1] // ID Misi yang sudah terbuka (Misi 1 langsung terbuka)
+        };
+
+        let currentActiveMission = null;
+        let currentQuizIndex = 0;
+        let missionCorrectAnswers = 0;
+        let selectedOptionIndex = null;
+        let randomizedOptions = []; // Menyimpan pilihan jawaban setelah diacak
+
+        // --- SOUND EFFECTS (Web Audio API - Mandiri tanpa file eksternal) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now); // A4
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.1);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'correct') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+                    osc.frequency.setValueAtTime(1046.50, now + 0.24); // C6
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now); // A3
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'level-up') {
+                    osc.type = 'sine';
+                    // Arpeggio Major untuk perayaan
+                    const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const noteOsc = audioCtx.createOscillator();
+                        const noteGain = audioCtx.createGain();
+                        noteOsc.connect(noteGain);
+                        noteGain.connect(audioCtx.destination);
+                        noteOsc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                        noteGain.gain.setValueAtTime(0.1, now + idx * 0.06);
+                        noteGain.gain.linearRampToValueAtTime(0, now + idx * 0.06 + 0.3);
+                        noteOsc.start(now + idx * 0.06);
+                        noteOsc.stop(now + idx * 0.06 + 0.3);
+                    });
+                }
+            } catch (e) {
+                console.log("Audio feedback tidak didukung oleh browser.", e);
+            }
+        }
+
+        // --- SISTEM GANTI LAYAR (ANIMASI SMOOTH) ---
+        function changeScreen(fromId, toId) {
+            playSound('click');
+            const fromScreen = document.getElementById(`screen-${fromId}`);
+            const toScreen = document.getElementById(`screen-${toId}`);
+
+            if (fromScreen) {
+                fromScreen.classList.add('opacity-0', 'scale-95');
+                setTimeout(() => {
+                    fromScreen.classList.add('hidden');
+                    if (toScreen) {
+                        toScreen.classList.remove('hidden');
+                        setTimeout(() => {
+                            toScreen.classList.remove('opacity-0', 'scale-95');
+                        }, 50);
+                    }
+                }, 300);
+            } else if (toScreen) {
+                toScreen.classList.remove('hidden');
+                setTimeout(() => {
+                    toScreen.classList.remove('opacity-0', 'scale-95');
+                }, 50);
+            }
+        }
+
+        // --- SETUP PROFIL USER ---
+        function saveUserProfile(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('username').value.trim();
+            if (nameInput) {
+                userProfile.name = nameInput;
+                
+                // Tampilkan HUD navigasi atas
+                document.getElementById('hud').classList.remove('hidden');
+                document.getElementById('hud').classList.add('flex');
+                updateHUD();
+                
+                // Buat & Render Peta Misi
+                renderMissionsMap();
+                changeScreen('name', 'missions');
+            }
+        }
+
+        // --- UPDATE HUD GAME ---
+        function updateHUD() {
+            document.getElementById('hud-name').innerText = userProfile.name;
+            document.getElementById('hud-score').innerText = userProfile.score;
+            document.getElementById('hud-streak').innerText = `${userProfile.streak}x Streak`;
+            
+            // Hitung Level berdasarkan XP (Misalnya setiap 100 XP naik level)
+            const calculatedLevel = Math.floor(userProfile.xp / 100) + 1;
+            if (calculatedLevel > userProfile.level) {
+                userProfile.level = calculatedLevel;
+                playSound('level-up');
+                showFloatingNotification("LEVEL UP!", `Selamat! Anda naik ke Level ${userProfile.level}! 🎉`, "indigo");
+            }
+            
+            document.getElementById('hud-level').innerText = userProfile.level;
+            
+            const xpInCurrentLevel = userProfile.xp % 100;
+            document.getElementById('hud-xp').innerText = userProfile.xp;
+            document.getElementById('hud-xp-bar').style.width = `${xpInCurrentLevel}%`;
+            
+            lucide.createIcons();
+        }
+
+        // --- NOTIFIKASI FLOATING UNTUK PENGALAMAN GAME LEBIH NYATA ---
+        function showFloatingNotification(title, message, themeColor = "teal") {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-6 right-6 z-50 glass border-${themeColor}-500/30 p-4 rounded-2xl max-w-sm flex items-start gap-3 shadow-2xl animate-bounce`;
+            toast.innerHTML = `
+                <div class="p-2 bg-${themeColor}-500/20 text-${themeColor}-400 rounded-lg shrink-0">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h5 class="heading-font font-bold text-sm text-slate-100">${title}</h5>
+                    <p class="text-xs text-slate-400 mt-0.5">${message}</p>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'transition-opacity', 'duration-500');
+                setTimeout(() => toast.remove(), 500);
+            }, 3500);
+        }
+
+        // --- RENDER DAFTAR MISI ---
+        function renderMissionsMap() {
+            const listContainer = document.getElementById('missions-list');
+            listContainer.innerHTML = '';
+
+            gameMissions.forEach((mission, idx) => {
+                const isUnlocked = userProfile.unlockedMissions.includes(mission.id);
+                
+                let difficultyClass = "bg-teal-500/10 text-teal-400 border-teal-500/20";
+                if (mission.difficulty === "Menengah") difficultyClass = "bg-amber-500/10 text-amber-400 border-amber-500/20";
+                if (mission.difficulty === "Ahli") difficultyClass = "bg-rose-500/10 text-rose-400 border-rose-500/20";
+
+                const missionCard = document.createElement('div');
+                missionCard.className = `glass rounded-2xl p-6 flex flex-col justify-between transition-all duration-300 relative group overflow-hidden ${isUnlocked ? 'hover:scale-[1.02] border-slate-700/80 cursor-pointer glow-teal' : 'opacity-60 border-slate-900 cursor-not-allowed'}`;
+                
+                if (isUnlocked) {
+                    missionCard.onclick = () => startMission(mission);
+                }
+
+                missionCard.innerHTML = `
+                    <div class="absolute -right-8 -top-8 w-24 h-24 bg-gradient-to-tr from-slate-800 to-slate-900 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                        <i data-lucide="${mission.icon}" class="w-6 h-6 text-slate-400 group-hover:text-teal-400 transition-colors"></i>
+                    </div>
+
+                    <div class="relative z-10 pr-12">
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="text-[10px] uppercase font-extrabold px-2.5 py-1 rounded-full border ${difficultyClass}">${mission.difficulty}</span>
+                            <span class="text-slate-500 text-xs font-semibold">Misi ${mission.id}</span>
+                        </div>
+                        <h3 class="heading-font text-lg font-bold text-slate-100 group-hover:text-teal-300 transition-colors">${mission.title}</h3>
+                        <p class="text-xs text-slate-400 mt-2 line-clamp-3 leading-relaxed">${mission.desc}</p>
+                    </div>
+
+                    <div class="mt-6 flex justify-between items-center relative z-10 pt-4 border-t border-slate-800/60">
+                        <span class="text-xs font-semibold text-slate-500 flex items-center gap-1">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i> ${mission.quizzes.length} Pertanyaan
+                        </span>
+                        
+                        ${isUnlocked ? 
+                            `<span class="text-xs font-bold text-teal-400 flex items-center gap-1 group-hover:underline">
+                                Mainkan <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                             </span>` : 
+                            `<span class="text-xs font-bold text-slate-600 flex items-center gap-1">
+                                <i data-lucide="lock" class="w-3.5 h-3.5"></i> Terkunci
+                             </span>`
+                        }
+                    </div>
+                `;
+                
+                listContainer.appendChild(missionCard);
+            });
+            
+            lucide.createIcons();
+        }
+
+        // --- MEMULAI MISI ---
+        function startMission(mission) {
+            playSound('click');
+            currentActiveMission = mission;
+            currentQuizIndex = 0;
+            missionCorrectAnswers = 0;
+            
+            loadQuiz();
+            changeScreen('missions', 'quiz');
+        }
+
+        // --- LOAD SOAL KUIS & RENDERING GAMBAR INTERAKTIF (DENGAN SVG VECTOR) ---
+        function loadQuiz() {
+            const quiz = currentActiveMission.quizzes[currentQuizIndex];
+            selectedOptionIndex = null;
+            
+            // Update Teks Layar Kuis
+            document.getElementById('quiz-mission-title').innerText = `MISI ${currentActiveMission.id}: ${currentActiveMission.title}`;
+            document.getElementById('quiz-progress-text').innerText = `Kuis ${currentQuizIndex + 1} dari ${currentActiveMission.quizzes.length}`;
+            
+            const progressPercent = ((currentQuizIndex + 1) / currentActiveMission.quizzes.length) * 100;
+            document.getElementById('quiz-progress-bar').style.width = `${progressPercent}%`;
+            
+            document.getElementById('quiz-question-text').innerText = quiz.question;
+            document.getElementById('quiz-question-hint').innerText = quiz.hint;
+
+            // Render Gambar SVG Dinamis di Sisi Kiri
+            renderSVGImage(quiz.image);
+
+            // Sembunyikan Tombol Lanjut Kuis Sementara waktu
+            document.getElementById('quiz-action-container').classList.add('hidden');
+
+            // --- SISTEM RANDOMIZE / ACAK PILIHAN JAWABAN (SESUAI REQUEST) ---
+            // Buat array pasangan {teks, indeksAsli}
+            const optionsWithIndex = quiz.options.map((opt, i) => ({ text: opt, originalIndex: i }));
+            // Acak urutan array tersebut
+            randomizedOptions = optionsWithIndex.sort(() => Math.random() - 0.5);
+
+            // Render Pilihan Jawaban yang Telah Diacak
+            const optionsContainer = document.getElementById('quiz-options-container');
+            optionsContainer.innerHTML = '';
+
+            randomizedOptions.forEach((option, idx) => {
+                const btn = document.createElement('button');
+                btn.id = `opt-btn-${idx}`;
+                btn.onclick = () => selectOption(idx);
+                btn.className = "w-full p-4 text-left glass border-slate-800 rounded-xl hover:border-slate-700 transition-all duration-300 flex items-center justify-between group";
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center font-bold text-xs text-slate-400 group-hover:text-teal-400 group-hover:border-teal-500/50 transition-colors">${String.fromCharCode(65 + idx)}</span>
+                        <span class="text-xs sm:text-sm font-semibold text-slate-200">${option.text}</span>
+                    </div>
+                    <div class="w-5 h-5 rounded-full border border-slate-700 flex items-center justify-center group-hover:border-teal-400 shrink-0">
+                        <div class="w-2.5 h-2.5 rounded-full bg-transparent"></div>
+                    </div>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+
+            lucide.createIcons();
+        }
+
+        // --- SISTEM PEMILIHAN JAWABAN (SEBELUM DI-KIRIM) ---
+        function selectOption(index) {
+            if (selectedOptionIndex !== null) return; // Jika sudah terjawab, tidak bisa ganti
+            
+            playSound('click');
+            selectedOptionIndex = index;
+            const chosenOption = randomizedOptions[index];
+            const quiz = currentActiveMission.quizzes[currentQuizIndex];
+            
+            const isCorrect = chosenOption.originalIndex === quiz.correct;
+            
+            // Tandai tombol pilihan yang dipilih oleh user
+            const selectedBtn = document.getElementById(`opt-btn-${index}`);
+            
+            if (isCorrect) {
+                // Jawaban Benar
+                playSound('correct');
+                selectedBtn.classList.add('border-emerald-500/80', 'bg-emerald-500/5');
+                selectedBtn.querySelector('.w-2.5').className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+                missionCorrectAnswers++;
+                
+                // Tambah Streak & XP secara instan
+                userProfile.streak++;
+                const baseXP = 20;
+                const streakBonus = Math.floor(userProfile.streak / 3) * 5; // Bonus setiap kelipatan 3 streak
+                userProfile.xp += (baseXP + streakBonus);
+                userProfile.score += (baseXP + streakBonus) * 2;
+                
+                showFeedbackModal(true, quiz.explanation);
+            } else {
+                // Jawaban Salah
+                playSound('wrong');
+                selectedBtn.classList.add('border-rose-500/80', 'bg-rose-500/5');
+                selectedBtn.querySelector('.w-2.5').className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+                userProfile.streak = 0; // Reset streak
+                
+                // Beri Highlight Hijau ke Jawaban yang Benar agar Pemain Belajar
+                const correctRandomizedIndex = randomizedOptions.findIndex(o => o.originalIndex === quiz.correct);
+                if (correctRandomizedIndex !== -1) {
+                    const correctBtn = document.getElementById(`opt-btn-${correctRandomizedIndex}`);
+                    correctBtn.classList.add('border-emerald-500/40', 'bg-emerald-500/2');
+                }
+                
+                showFeedbackModal(false, quiz.explanation);
+            }
+
+            // Update Tampilan HUD atas secara real-time
+            updateHUD();
+
+            // Kunci semua tombol kuis
+            for (let i = 0; i < randomizedOptions.length; i++) {
+                document.getElementById(`opt-btn-${i}`).disabled = true;
+            }
+
+            // Munculkan Tombol Lanjutkan Kuis
+            document.getElementById('quiz-action-container').classList.remove('hidden');
+        }
+
+        // --- MENAMPILKAN MODAL FEEDBACK PENJELASAN ---
+        function showFeedbackModal(isCorrect, explanation) {
+            const modal = document.getElementById('modal-feedback');
+            const card = document.getElementById('feedback-card');
+            const iconContainer = document.getElementById('feedback-icon-container');
+            const title = document.getElementById('feedback-title');
+            const desc = document.getElementById('feedback-desc');
+
+            if (isCorrect) {
+                card.className = "w-full max-w-sm glass rounded-2xl p-6 text-center border-emerald-500/30 glow-indigo scale-100 transition-all duration-300";
+                iconContainer.className = "w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-4 bg-emerald-500/10 text-emerald-400";
+                iconContainer.innerHTML = '<i data-lucide="check-circle" class="w-8 h-8"></i>';
+                title.innerText = "Sangat Tepat!";
+                title.className = "heading-font text-xl font-bold text-emerald-400 mb-2";
+            } else {
+                card.className = "w-full max-w-sm glass rounded-2xl p-6 text-center border-rose-500/30 scale-100 transition-all duration-300";
+                iconContainer.className = "w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-4 bg-rose-500/10 text-rose-400";
+                iconContainer.innerHTML = '<i data-lucide="x-circle" class="w-8 h-8"></i>';
+                title.innerText = "Kurang Tepat!";
+                title.className = "heading-font text-xl font-bold text-rose-400 mb-2";
+            }
+
+            desc.innerText = explanation;
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.add('opacity-100');
+                modal.classList.remove('opacity-0');
+            }, 50);
+
+            lucide.createIcons();
+        }
+
+        // --- MENUTUP MODAL FEEDBACK ---
+        function closeFeedback() {
+            playSound('click');
+            const modal = document.getElementById('modal-feedback');
+            modal.classList.add('opacity-0');
+            modal.classList.remove('opacity-100');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // --- NAVIGASI KE KUIS BERIKUTNYA ---
+        function nextQuiz() {
+            playSound('click');
+            if (currentQuizIndex < currentActiveMission.quizzes.length - 1) {
+                currentQuizIndex++;
+                loadQuiz();
+            } else {
+                // Semua Kuis di Misi Ini Selesai, Tampilkan Layar Kemenangan Misi
+                finishActiveMission();
+            }
+        }
+
+        // --- MENYELESAIKAN MISI (FINISH MISSION) ---
+        function finishActiveMission() {
+            changeScreen('quiz', 'victory');
+            
+            document.getElementById('victory-mission-name').innerText = `Misi ${currentActiveMission.id}: ${currentActiveMission.title}`;
+            document.getElementById('victory-correct-count').innerText = `${missionCorrectAnswers} / ${currentActiveMission.quizzes.length}`;
+            
+            // Reward Khusus Akhir Misi
+            const completionXP = currentActiveMission.xpReward;
+            userProfile.xp += completionXP;
+            document.getElementById('victory-xp-earned').innerText = `+${completionXP} XP`;
+            
+            // Unlock Misi Berikutnya jika ada
+            const nextMissionId = currentActiveMission.id + 1;
+            if (nextMissionId <= gameMissions.length && !userProfile.unlockedMissions.includes(nextMissionId)) {
+                userProfile.unlockedMissions.push(nextMissionId);
+            }
+
+            updateHUD();
+        }
+
+        // --- KEMBALI KE PETA MISI ---
+        function backToMissions() {
+            renderMissionsMap();
+            changeScreen('victory', 'missions');
+        }
+
+        // --- ENGINE RENDERING VECTOR SVG UNTUK SETIAP SOAL (DENGAN TINGKAT PRESTASI VISUAL TINGGI) ---
+        function renderSVGImage(imageKey) {
+            const container = document.getElementById('quiz-image-container');
+            let svgContent = '';
+
+            // Layout dasar sirkuit Arduino + Breadboard + LDR + LED
+            switch (imageKey) {
+                case "ldr_anatomy":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <rect x="10" y="45" width="100" height="30" rx="6" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+                            <!-- Lapisan CdS Gelombang Oranye -->
+                            <path d="M 12,60 Q 22,48 32,60 T 52,60 T 72,60 T 92,60 T 108,60" fill="none" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>
+                            <path d="M 12,60 Q 22,72 32,60 T 52,60 T 72,60 T 92,60 T 108,60" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+                            <!-- Pin Kaki Logam -->
+                            <line x1="30" y1="75" x2="30" y2="115" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+                            <line x1="90" y1="75" x2="90" y2="115" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+                            <!-- Sinar Cahaya Simbolis -->
+                            <line x1="60" y1="10" x2="60" y2="35" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="2 2" stroke-linecap="round"/>
+                            <line x1="35" y1="15" x2="45" y2="35" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="2 2" stroke-linecap="round"/>
+                            <line x1="85" y1="15" x2="75" y2="35" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="2 2" stroke-linecap="round"/>
+                        </svg>
+                    `;
+                    break;
+                case "resistance_dark":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Awan Gelap Gulita -->
+                            <rect x="5" y="5" width="110" height="110" rx="16" fill="#020617" stroke="#1e293b" stroke-width="2"/>
+                            <!-- LDR Meredup -->
+                            <circle cx="60" cy="50" r="22" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
+                            <path d="M 45,50 Q 52,44 60,50 T 75,50" fill="none" stroke="#334155" stroke-width="3"/>
+                            <line x1="50" y1="72" x2="50" y2="95" stroke="#475569" stroke-width="2"/>
+                            <line x1="70" y1="72" x2="70" y2="95" stroke="#475569" stroke-width="2"/>
+                            <!-- Resistansi Teks MegaOhm -->
+                            <text x="60" y="110" text-anchor="middle" fill="#64748b" class="heading-font text-[10px] font-bold">Resistansi: 10 MegaOhm (Gelap)</text>
+                            <!-- Bulan Sabit -->
+                            <path d="M85,25 A12,12 0 1,0 75,40 A14,14 0 1,1 85,25 Z" fill="#94a3b8"/>
+                        </svg>
+                    `;
+                    break;
+                case "ldr_symbol":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <rect x="10" y="10" width="100" height="100" rx="12" fill="#090d16" stroke="#1e293b" stroke-width="2"/>
+                            <!-- Lingkaran Luar -->
+                            <circle cx="60" cy="60" r="25" fill="none" stroke="#14b8a6" stroke-width="2"/>
+                            <!-- Resistor Zig-Zag -->
+                            <path d="M 25,60 H 40 L 44,48 L 48,72 L 52,48 L 56,72 L 60,48 L 64,72 L 68,48 L 72,72 L 76,60 H 95" fill="none" stroke="#f8fafc" stroke-width="2"/>
+                            <!-- Dua anak panah cahaya -->
+                            <line x1="30" y1="25" x2="45" y2="40" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrow)"/>
+                            <line x1="40" y1="20" x2="55" y2="35" stroke="#f59e0b" stroke-width="2"/>
+                            <!-- Marker Arrowhead -->
+                            <defs>
+                                <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#f59e0b"/>
+                                </marker>
+                            </defs>
+                        </svg>
+                    `;
+                    break;
+                case "voltage_divider":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Blok Rangkaian Pembagi Tegangan -->
+                            <rect x="10" y="10" width="100" height="100" rx="12" fill="#090d16" stroke="#1e293b" stroke-width="2"/>
+                            <!-- VCC 5V -->
+                            <text x="60" y="25" text-anchor="middle" fill="#ef4444" class="heading-font text-xs font-bold">5V (VCC)</text>
+                            <line x1="60" y1="28" x2="60" y2="40" stroke="#ef4444" stroke-width="2"/>
+                            <!-- LDR R1 -->
+                            <rect x="48" y="40" width="24" height="12" rx="2" fill="#1e293b" stroke="#14b8a6" stroke-width="1.5"/>
+                            <text x="60" y="48" text-anchor="middle" fill="#14b8a6" class="text-[8px] font-bold">LDR</text>
+                            <!-- Titik Tengah Out (A0) -->
+                            <line x1="60" y1="52" x2="60" y2="68" stroke="#38bdf8" stroke-width="2"/>
+                            <line x1="60" y1="60" x2="90" y2="60" stroke="#38bdf8" stroke-width="2"/>
+                            <circle cx="60" cy="60" r="3" fill="#38bdf8"/>
+                            <text x="95" y="63" fill="#38bdf8" class="heading-font text-[9px] font-bold">A0</text>
+                            <!-- Resistor Statis R2 -->
+                            <rect x="48" y="68" width="24" height="12" rx="2" fill="#1e293b" stroke="#a78bfa" stroke-width="1.5"/>
+                            <text x="60" y="76" text-anchor="middle" fill="#a78bfa" class="text-[8px] font-bold">10kΩ</text>
+                            <line x1="60" y1="80" x2="60" y2="92" stroke="#64748b" stroke-width="2"/>
+                            <!-- Ground -->
+                            <path d="M 50,92 H 70 M 54,95 H 66 M 58,98 H 62" stroke="#64748b" stroke-width="2"/>
+                        </svg>
+                    `;
+                    break;
+                case "resistor_10k":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Gambar Resistor 4 Gelang Warna -->
+                            <line x1="10" y1="60" x2="110" y2="60" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+                            <rect x="30" y="45" width="60" height="30" rx="8" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+                            <!-- Gelang 1: Cokelat -->
+                            <rect x="40" y="45" width="6" height="30" fill="#78350f"/>
+                            <!-- Gelang 2: Hitam -->
+                            <rect x="52" y="45" width="6" height="30" fill="#000000"/>
+                            <!-- Gelang 3: Oranye (10^3) -->
+                            <rect x="64" y="45" width="6" height="30" fill="#ea580c"/>
+                            <!-- Gelang 4: Emas (Toleransi) -->
+                            <rect x="78" y="45" width="6" height="30" fill="#d97706"/>
+                            <!-- Teks 10k -->
+                            <text x="60" y="95" text-anchor="middle" fill="#f8fafc" class="heading-font text-xs font-bold">10k Ohm (Brown-Black-Orange)</text>
+                        </svg>
+                    `;
+                    break;
+                case "arduino_analog_pins":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Board Arduino Uno Area Bawah (Pin Analog) -->
+                            <rect x="10" y="20" width="100" height="80" rx="8" fill="#047857" stroke="#065f46" stroke-width="2"/>
+                            <rect x="25" y="40" width="70" height="25" fill="#1e293b" rx="2"/>
+                            <!-- Pin Sockets -->
+                            <circle cx="35" cy="52" r="3.5" fill="#f8fafc" stroke="#3b82f6" stroke-width="2" class="animate-pulse"/>
+                            <circle cx="45" cy="52" r="2.5" fill="#1e293b"/>
+                            <circle cx="55" cy="52" r="2.5" fill="#1e293b"/>
+                            <circle cx="65" cy="52" r="2.5" fill="#1e293b"/>
+                            <circle cx="75" cy="52" r="2.5" fill="#1e293b"/>
+                            <circle cx="85" cy="52" r="2.5" fill="#1e293b"/>
+                            <!-- Label Pin -->
+                            <text x="35" y="80" text-anchor="middle" fill="#38bdf8" class="heading-font text-[9px] font-bold">A0</text>
+                            <text x="45" y="80" text-anchor="middle" fill="#94a3b8" class="text-[8px]">A1</text>
+                            <text x="55" y="80" text-anchor="middle" fill="#94a3b8" class="text-[8px]">A2</text>
+                            <text x="65" y="80" text-anchor="middle" fill="#94a3b8" class="text-[8px]">A3</text>
+                            <text x="75" y="80" text-anchor="middle" fill="#94a3b8" class="text-[8px]">A4</text>
+                            <text x="85" y="80" text-anchor="middle" fill="#94a3b8" class="text-[8px]">A5</text>
+                            <text x="60" y="32" text-anchor="middle" fill="#10b981" class="text-[8px] font-bold uppercase tracking-widest">Analog In Bar</text>
+                        </svg>
+                    `;
+                    break;
+                case "analogread_syntax":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Mockup Editor Kode -->
+                            <rect x="5" y="10" width="110" height="100" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+                            <!-- Top Bar IDE -->
+                            <rect x="5" y="10" width="110" height="15" rx="10" fill="#1e293b"/>
+                            <circle cx="15" cy="17" r="2.5" fill="#ef4444"/>
+                            <circle cx="23" cy="17" r="2.5" fill="#eab308"/>
+                            <circle cx="31" cy="17" r="2.5" fill="#22c55e"/>
+                            <!-- Sintaks editor -->
+                            <text x="12" y="45" fill="#60a5fa" class="font-mono text-[9px]">int</text>
+                            <text x="32" y="45" fill="#f8fafc" class="font-mono text-[9px]">ldrData</text>
+                            <text x="70" y="45" fill="#f43f5e" class="font-mono text-[9px]">=</text>
+                            
+                            <rect x="10" y="55" width="100" height="22" rx="4" fill="#020617" stroke="#14b8a6" stroke-width="1.5" class="animate-pulse"/>
+                            <text x="15" y="69" fill="#14b8a6" class="font-mono text-[9px] font-bold">analogRead(A0);</text>
+                            
+                            <text x="12" y="95" fill="#94a3b8" class="font-mono text-[8px]">// Membaca LDR</text>
+                        </svg>
+                    `;
+                    break;
+                case "adc_resolution":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Chip ADC 10 Bit -->
+                            <rect x="15" y="30" width="90" height="60" rx="8" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+                            <text x="60" y="52" text-anchor="middle" fill="#60a5fa" class="heading-font text-xs font-bold">ADC 10-BIT</text>
+                            <!-- Rentang Resolusi -->
+                            <rect x="25" y="60" width="70" height="20" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+                            <text x="60" y="73" text-anchor="middle" fill="#f59e0b" class="heading-font text-[10px] font-bold">0 ... 1023</text>
+                            <!-- Kaki IC -->
+                            <line x1="25" y1="30" x2="25" y2="22" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="45" y1="30" x2="45" y2="22" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="65" y1="30" x2="65" y2="22" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="85" y1="30" x2="85" y2="22" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="25" y1="90" x2="25" y2="98" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="45" y1="90" x2="45" y2="98" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="65" y1="90" x2="65" y2="98" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="85" y1="90" x2="85" y2="98" stroke="#94a3b8" stroke-width="2"/>
+                        </svg>
+                    `;
+                    break;
+                case "if_statement":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Blok Logika Percabangan Diagram Alur -->
+                            <rect x="5" y="5" width="110" height="110" rx="12" fill="#090d16" stroke="#1e293b" stroke-width="2"/>
+                            <!-- Belah Ketupat (Kondisi) -->
+                            <path d="M 60,15 L 95,45 L 60,75 L 25,45 Z" fill="#1e1b4b" stroke="#6366f1" stroke-width="2"/>
+                            <text x="60" y="48" text-anchor="middle" fill="#f8fafc" class="heading-font text-[8px] font-bold">LDR &lt; 300?</text>
+                            <!-- Garis Ya / Benar -->
+                            <line x1="60" y1="75" x2="60" y2="92" stroke="#22c55e" stroke-width="1.5"/>
+                            <text x="66" y="85" fill="#22c55e" class="text-[7px] font-bold">YA</text>
+                            <rect x="35" y="92" width="50" height="12" rx="2" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+                            <text x="60" y="100" text-anchor="middle" fill="#10b981" class="text-[7px] font-bold">LED NYALA</text>
+                            <!-- Garis Tidak / Salah -->
+                            <line x1="95" y1="45" x2="108" y2="45" stroke="#ef4444" stroke-width="1.5"/>
+                            <text x="101" y="40" fill="#ef4444" class="text-[7px] font-bold">TDK</text>
+                        </svg>
+                    `;
+                    break;
+                case "serial_begin":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Terminal Monitor USB -->
+                            <rect x="10" y="20" width="100" height="80" rx="8" fill="#020617" stroke="#14b8a6" stroke-width="2"/>
+                            <!-- Serial Text -->
+                            <text x="20" y="45" fill="#34d399" class="font-mono text-[8px] font-bold">&gt; Serial.begin(9600);</text>
+                            <text x="20" y="60" fill="#64748b" class="font-mono text-[7px]">&gt; Koneksi tersambung...</text>
+                            <text x="20" y="72" fill="#38bdf8" class="font-mono text-[8px]">&gt; Kecepatan: 9600 bps</text>
+                            <!-- Lampu Sinyal TX/RX -->
+                            <circle cx="95" cy="35" r="3" fill="#fb923c" class="animate-ping"/>
+                            <circle cx="95" cy="35" r="2.5" fill="#ea580c"/>
+                            <text x="95" y="45" text-anchor="middle" fill="#ea580c" class="text-[6px] font-bold">TX/RX</text>
+                        </svg>
+                    `;
+                    break;
+                case "map_function":
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <!-- Kotak Map Kalibrasi -->
+                            <rect x="10" y="15" width="100" height="90" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+                            <!-- Skala Input 0-1023 -->
+                            <line x1="20" y1="45" x2="100" y2="45" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="20" cy="45" r="4" fill="#3b82f6"/>
+                            <circle cx="100" cy="45" r="4" fill="#3b82f6"/>
+                            <text x="20" y="38" fill="#3b82f6" class="heading-font text-[8px] font-bold">0</text>
+                            <text x="100" y="38" text-anchor="end" fill="#3b82f6" class="heading-font text-[8px] font-bold">1023</text>
+                            <text x="60" y="32" text-anchor="middle" fill="#94a3b8" class="text-[7px]">Input Analog</text>
+                            <!-- Tanda Panah Konversi Map -->
+                            <line x1="60" y1="52" x2="60" y2="65" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="2 2"/>
+                            <!-- Skala Output 0-255 -->
+                            <line x1="20" y1="80" x2="100" y2="80" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="20" cy="80" r="4" fill="#10b981"/>
+                            <circle cx="100" cy="80" r="4" fill="#10b981"/>
+                            <text x="20" y="93" fill="#10b981" class="heading-font text-[8px] font-bold">0</text>
+                            <text x="100" y="93" text-anchor="end" fill="#10b981" class="heading-font text-[8px] font-bold">255</text>
+                            <text x="60" y="93" text-anchor="middle" fill="#94a3b8" class="text-[7px]">Output PWM (LED)</text>
+                        </svg>
+                    `;
+                    break;
+                default:
+                    // Fallback gambar umum LDR Rangkaian Terintegrasi
+                    svgContent = `
+                        <svg viewBox="0 0 120 120" class="w-40 h-40">
+                            <rect x="15" y="15" width="90" height="90" rx="16" fill="#020617" stroke="#14b8a6" stroke-width="2" stroke-dasharray="2 2" class="animate-spin" style="animation-duration: 40s"/>
+                            <!-- LDR Tengah -->
+                            <circle cx="60" cy="60" r="20" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+                            <path d="M 48,60 Q 54,54 60,60 T 72,60" fill="none" stroke="#f97316" stroke-width="3"/>
+                            <!-- Koneksi Pinout -->
+                            <line x1="60" y1="15" x2="60" y2="40" stroke="#f59e0b" stroke-width="2"/>
+                            <circle cx="60" cy="15" r="3" fill="#f59e0b"/>
+                            <line x1="60" y1="80" x2="60" y2="105" stroke="#3b82f6" stroke-width="2"/>
+                            <circle cx="60" cy="105" r="3" fill="#3b82f6"/>
+                            <text x="60" y="115" text-anchor="middle" fill="#cbd5e1" class="text-[8px] uppercase tracking-wider font-bold">Skema Modul LDR</text>
+                        </svg>
+                    `;
+                    break;
+            }
+
+            container.innerHTML = svgContent;
+        }
+
+        // --- SISTEM MEMULAI KEMBALI KETIKA WINDOW TERLOAD ---
+        window.onload = function () {
+            // Inisialisasi ikon Lucide
+            lucide.createIcons();
+            
+            // Sedikit trik agar transisi layar pembuka berjalan halus
+            const welcomeScreen = document.getElementById('screen-welcome');
+            welcomeScreen.classList.remove('opacity-0', 'scale-95');
+        }
+    </script>
+</body>
+</html>
